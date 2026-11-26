@@ -34,6 +34,7 @@ def shape():
     #Inputs: Pepper Number, color
     #Outputs: If the green or red image from above is a triangle
     #Notes: From https://stackoverflow.com/questions/11424002/how-to-detect-simple-geometric-shapes-using-opencv
+    #Usage: used to determine shape of image
     camera = PiCamera()
     raw_capture = PiRGBArray(camera)
     time.sleep(0.1)
@@ -62,6 +63,7 @@ def color(number):
     #Inputs: image
     #Outputs: If the image is green, red, or not
     #Notes: None
+    #Usage: used to determine color of image
     camera = PiCamera()
     raw_capture = PiRGBArray(camera)
     time.sleep(0.1)
@@ -97,6 +99,7 @@ def look_at_pepper(s):
     #Inputs: Pepper Number, shape
     #Outputs: If the pepper is ripe, unripe, or not a pepper
     #Notes: None
+    #Usage: used to take number of peppers and drive to all of them
     pepper_number = int(input("How many peppers? "))
 
 
