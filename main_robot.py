@@ -1,7 +1,7 @@
 #Header
-#Matthew Baker
+#Matthew Baker, Lewis Kidd, James Harleman, Nick Snodgrass
 #Evergreens
-#Dr. Melissa Collins
+#Dr. Melissa Collins and Dr. Brian Fiegel
 #Engineering 1050
 #October 27, 2026
 #RVR Code First Draft
