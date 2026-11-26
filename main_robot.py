@@ -5,79 +5,117 @@
 #Engineering 1050
 #October 27, 2026
 #RVR Code First Draft
-#Problem: Create a multi-function program with loops and sensors
-#Solution: Have the robot look for the color red and if it doesn't see it, move to the next location
+#Problem: Create a program to look for peppers and determine their ripeness
+#Solution: Have the robot look for a triangle with color red or green and if it doesn't see it, move to the next location.
+#          If it does, determine ripeness and move to next location if applicable
+#References: Shape detect is from https://stackoverflow.com/questions/11424002/how-to-detect-simple-geometric-shapes-using-opencv,
+#            color detect is from modules and in class work
 
 #Imports
-import sys
+from picamera import PiCamera
+from picamera.array import PiRGBArray
+import numpy as np
+import cv2
 import time
 import math
+import sys
 #import sphero_sdk
 sys.path.append('/home/pi/sphero-sdk-raspberrypi-python')
-from colorRecognition.py import getDominantColor #Imports the color detection from colorRecogintion.py
-from shapedetector.py import shapeDetect
+
+
 
 from sphero_sdk import SpheroRvrObserver
 rvr = SpheroRvrObserver()
 
 rvr.wake()
 
-# # There a couple of locations for drive commands, the first can simply be found in the Sphero_Sdk library.
-# print("\n--- Sphero_Sdk Options---")
-# print("Attributes:", dir(sphero_sdk))
-# #Commands like wake to wake up your robot, set_all_leds, get_rgbc_sensor_values, and drive_with_heading to name a few you may find useful.
-#
-#
-# # Explore DriveControlAsync
-# print("\n--- DriveControlAsync ---")
-# print("Attributes:", dir(sphero_sdk.DriveControlAsync))
-# #the last half of this line is your different functions you can use (drive_backward_seconds, etc)
-#
-# # To understand what inputs are required, use the help command
-# # Where is says "self" you can ignore if you are using the format of rvr.drive_control.drive_forward_seconds
-# # The rvr. at the front is the "self"
-# print("\n ---Help with Specific Command---")
-# help(sphero_sdk.DriveControlAsync.drive_forward_seconds)
-
-
-
-def look_at_pepper(s, t):
-    #Purpose: Drive to pepper and look at it
+def shape():
+    #Purpose: Determine shape of pepper
     #Inputs: Pepper Number, color
-    #Outputs: If the pepper is red
+    #Outputs: If the green or red image from above is a triangle
+    #Notes: From https://stackoverflow.com/questions/11424002/how-to-detect-simple-geometric-shapes-using-opencv
+    camera = PiCamera()
+    raw_capture = PiRGBArray(camera)
+    time.sleep(0.1)
+    camera.capture(raw_capture, format="bgr")
+    img = raw_capture.array
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+    ret,thresh = cv2.threshold(gray,127,255,1)
+
+    contours,h = cv2.findContours(thresh,1,2)
+
+    for cnt in contours:
+        approx = cv2.approxPolyDP(cnt,0.1*cv2.arcLength(cnt,True),True)
+        print (len(approx))
+        if len(approx)==3: #Since most peppers are triangular in shape, this simplifies the shape into contours
+                           #and determines if it is a pepper shape from that
+
+            cv2.drawContours(img,[cnt],0,(0,255,0),-1)
+            return True
+        else:
+            return False
+            continue
+
+def color(number):
+    #Purpose: Determine color of pepper
+    #Inputs: image
+    #Outputs: If the image is green, red, or not
+    #Notes: None
+    camera = PiCamera()
+    raw_capture = PiRGBArray(camera)
+    time.sleep(0.1)
+    camera.capture(raw_capture, format="bgr")
+    image = raw_capture.array
+    blue, green, red = image.mean(axis=(0,1))
+    print(f"Red: {red:.1f}")
+    print(f"Green: {green:.1f}")
+    print(f"Blue: {blue:.1f}")
+    camera.close()
+
+    if shape == True: #since we only want things that are triangle and red/green,
+                      #we call the shape function here so it doesn't create two seperate false positives
+        if red > blue and red > green:
+            number -= 1    #This reduces the pepper number count called in look_at_pepper
+            return "Ripe pepper found" #normal peppers tend to grow more red as they ripen, theres obviously exceptions,
+                                       #but that would be for a future build of this
+
+        elif green > red and green > blue:
+            number -= 1    #This reduces the pepper number count called in look_at_pepper
+            return "Unripe pepper found" #normal peppers tend to be more green when they are unripe, theres obviously exceptions,
+                                        #but that would be for a future build of this
+
+        else:
+            return "No pepper found"
+    else:
+        return "No pepper found"
+
+    return 0
+
+def look_at_pepper(s):
+    #Purpose: Drive to pepper and look at it, this is our main function
+    #Inputs: Pepper Number, shape
+    #Outputs: If the pepper is ripe, unripe, or not a pepper
     #Notes: None
     pepper_number = int(input("How many peppers? "))
 
 
     while pepper_number > 0: #While loop to move between peppers
         #Checking pepper color
-        color = getDominantColor() #Assigns the function defined in colorRecogintion.py to the variable "color"
-        shape = shapeDetect()
-        if shape == "Pepper":
-            if color == "Red":
-                print("Red Pepper found")
-                pepper_number -= 1
-            elif color == "Green":
-                print("Green Pepper found")
-                pepper_number -= 1
-            else:
-                print ("No pepper found")
-                continue
-        else:
-                print ("No pepper found")
-                continue
+        #Calls the getDominantColor function from camera_robot_thing.py whenever the inputted pepper number is larger than 1
+        color(pepper_number) #This calls the color function, which internally calls the shape function
+
+
+
 
         #driving between peppers
-        rvr.drive_with_rotation(-s,0, t)
+        rvr.drive_with_heading(speed=s,heading=0,flags=1,)
         time.sleep(2)
-        rvr.drive_with_rotation(s,-90,t)
+        rvr.drive_with_heading(speed=s,heading=270,flags=0,)
         time.sleep(2)
-        rvr.drive_with_rotation(s,0,t*2.5)
-        time.sleep(2)
-        rvr.drive_with_rotation(s,90,t)
-        time.sleep(2)
-        rvr.drive_with_rotation(s,0, t)
-        time.sleep(10)
+        rvr.drive_with_heading(speed=s,heading=0,flags=0,)
+        time.sleep(30)
+    return "No More Peppers"
 
         #With the above block, the robot will back up, turn right, drive straight, then turn left,
         #before driving straight to look at the pepper, no matter how it's oriented
@@ -88,7 +126,7 @@ def look_at_pepper(s, t):
 
 if __name__ == '__main__':
     try:  #thing to try doing that may generate an exemption
-        look_at_pepper(60, 2)
+        look_at_pepper(60)
     except KeyboardInterrupt:
         print("User ended by pressing Ctrl+C")
     finally:
